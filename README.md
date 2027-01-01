@@ -4,7 +4,7 @@
 
 **预览版。** 本仓库使用 [Hermes Qwen Live](https://github.com/zpfish1/hermes-qwen-live) 的 Python 语音模块与已保存的凭据。请先完成该项目的安装和首次通话，随后可关闭 Hermes 桌面。Windows 原生 CLI 和真实语音尚未实机验证。
 
-[版本记录](CHANGELOG.md) · [音频调优](TUNING.md) · [隐私](SECURITY.md) · [上游声明](NOTICE.md)
+[下载预览包](https://github.com/zpfish1/orca-qwen-live/releases/download/v0.3.4-beta.2/orca-qwen-live.zip) · [MIT 许可](LICENSE) · [版本记录](CHANGELOG.md) · [音频调优](TUNING.md) · [隐私](SECURITY.md) · [上游声明](NOTICE.md)
 
 ## 安装
 
