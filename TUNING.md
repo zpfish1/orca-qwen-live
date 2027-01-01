@@ -30,7 +30,7 @@ Hermes 前端文件位于 hermes-src/apps/desktop/src/lib，后端位于 hermes-
 6. **复测与回退**。改 Hermes 后重启定制桌面，改 Orca 后先挂断再重载插件。两个仓库各自提供 offline.py。Hermes 在包根目录执行以下命令，Orca 则由 configure.py 自动运行对应测试。若效果变差，恢复刚才备份的单个文件，再重启。升级 Hermes 前用新目录重新验证补丁，勿强行覆盖新版。
 
 ~~~powershell
-Set-Location C:\QwenLive
+Set-Location C:\QwenLive\hermes-qwen-live
 .\hermes-src\venv\Scripts\python.exe -B .\offline.py
 ~~~
 
@@ -40,6 +40,13 @@ Set-Location C:\QwenLive
 | 外放，原值 | | | | |
 | 外放，单项修改 | | | | |
 
-## 四、验证边界
+## 四、本轮验证记录
 
-在 Mac 上对原始联合迁移包的指定提交做了补丁应用检查，检查了插件 JavaScript 语法，并用模拟输入验证了中文控制通道、任务分配规则、两种口令、Hermes 点名路由、合成音频缓冲、回声抑制和降音。没有使用接收者的 Windows 设备、百炼账号或声卡。Windows CLI 兼容性、真实通话、打断、三路任务派发和分批播报仍需按 README 实测。包内不含模型权重，不需要把 LM Studio 整个目录搬过去。
+| 验证项目 | 范围和结果 |
+|---|---|
+| macOS | 原版补丁、插件语法、模拟控制与音频测试通过。维护者在 Mac 完成 Hermes 和 Orca 的真实语音试用 |
+| Windows 桌面 | 使用 Hermes v1.1.2、Python 3.14.9、Node.js 26.15.1 和 pnpm 12.15.0。在干净源码上应用补丁，18 个文件与试用副本相同。依赖检查通过，两组前端测试共 59 项通过。已打包、启动并连接定制网关 |
+| Windows 语音 | 在指定本机智能体的新窗口中保存凭据。Hermes 的本机中转和 Orca 的「仅对话」模式分别收到千问云端的会话确认。随后维护者完成两端实际通话，反馈与 Mac 的使用体验一致 |
+| Windows 插件 | Orca 1.4.329 识别到 Codex、Antigravity 和 Hermes。验证了工作区与会话列表、语音配置档隔离、模拟控制、合成音频缓冲、回声抑制与插话降音 |
+
+实机体验来自本轮设备上的试用。未记录跨设备延迟、插话成功率或误停次数，也未在 Windows 上完成三路真实任务并发及分批播报的全流程验收。需要量化比较时，请用上表逐轮记录。语音连接测试只验证会话能否建立，麦克风和扬声器需另做实测。

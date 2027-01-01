@@ -1,10 +1,23 @@
 import asyncio as aio, json, sys, os, base64, time, re
 from collections import deque
+from pathlib import Path
 sys.path.insert(0, os.environ['ORCA_LIVE_ROOT'])
 from speech.voice import qwen_live as q
 from websockets.asyncio.client import connect
 import numpy as np
 import sounddevice as sd
+
+def voice_credentials(runtime_path=Path(__file__).with_name('runtime.json')):
+    """Use the same bounded profile scope as Hermes. Never copy a key into Orca."""
+    runtime=json.loads(runtime_path.read_text(encoding='utf-8-sig'))
+    if 'voiceProfile' not in runtime:
+        return q.credentials()
+    profile=runtime['voiceProfile']
+    if not isinstance(profile,str) or not profile.strip():
+        raise ValueError('Invalid voice profile')
+    from hermes_cli.web_server_profiles import _config_profile_scope
+    with _config_profile_scope(profile.strip(),named=True):
+        return q.credentials()
 
 def emit(**data):
     print(json.dumps(data,ensure_ascii=False),flush=True)
@@ -592,7 +605,7 @@ async def receive_orca(local, cloud):
             await asyncio.gather(pending, return_exceptions=True)
 
 async def main(target):
-    ws,key=q.credentials()
+    ws,key=voice_credentials()
     host=ws+'.cn-beijing.maas.aliyuncs.com'
     opts=await aio.to_thread(q._network_args,host)
     async with connect('wss://'+host+'/api-ws/v1/live?model='+q.MODEL,additional_headers={'Authorization':'Bearer '+key},open_timeout=12,max_size=4194304,**opts) as cloud:
@@ -609,7 +622,10 @@ async def main(target):
         for t in done:t.result()
 
 if __name__=='__main__':
-    if sys.argv[1]=='check':print('ready' if q.credentials() else 'missing')
+    if sys.argv[1]=='check':
+        try:ready=bool(voice_credentials())
+        except Exception:ready=False
+        print('ready' if ready else 'missing')
     elif sys.argv[1]=='call':
         try:aio.run(main(sys.argv[2]))
         except sd.PortAudioError:emit(error='请检查麦克风权限和音频设备')

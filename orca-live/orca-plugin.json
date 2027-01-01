@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "orca-live",
   "name": "千问实时通话",
-  "version": "0.3.4",
+  "version": "0.3.4-beta.3",
   "description": "当前项目内按语音点名并行派发，分档确认，跟踪进度并汇总播报。",
   "engines": {
     "orca": ">=1.4.300"
