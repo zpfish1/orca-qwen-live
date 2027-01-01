@@ -1,0 +1,14 @@
+*.log
+*.key
+*.pem
+.env*
+.DS_Store
+hermes-src/
+**/windows.json
+**/runtime.json
+**/chats.json
+*.zip
+__pycache__/
+.venv/
+venv/
+node_modules/

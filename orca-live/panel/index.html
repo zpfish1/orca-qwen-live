@@ -1,0 +1,100 @@
+<!doctype html><html lang="zh"><meta charset="utf-8">
+<style>
+*{box-sizing:border-box}body{font:13px/1.6 system-ui;margin:16px;color:var(--orca-foreground);background:var(--orca-background);overflow-wrap:anywhere}h2{font-size:18px;margin:0}small,label{opacity:.76}section{margin:18px 0}button,select{font:inherit;color:inherit;background:transparent;border:1px solid #89929d60;border-radius:8px;padding:8px;cursor:pointer}button:disabled{opacity:.45;cursor:default}button:hover{background:#8882}select,#start{width:100%;margin:6px 0}#start{background:#087660;color:white;border:none;font-weight:600;padding:10px}#start.on{background:#b43a38}.row{display:flex;gap:8px;align-items:center}.row button{flex:1}#status{color:#14ab90;font-weight:600}p{white-space:pre-wrap;margin:4px 0 14px}#accept{background:#087660;color:white}hr{border:0;border-top:1px solid #8884}
+</style>
+<h2>千问实时通话</h2><small>百炼 · 北京 · 全双工语音</small>
+<section><div id="status" role="status">检查配置中…</div>
+<label for="agent">当前项目 · 默认目标</label><select id="agent"><option value="">仅对话 · 不派发</option></select>
+<small id="hint"></small>
+<p id="agents"></p><label for="mode">语音派发权限</label>
+<select id="mode"><option value="manual">每次确认</option><option value="read" selected>只读自动 · 其他先确认</option><option value="all">全部自动派发 · 仅本次通话</option></select>
+<small id="warn">各智能体仍按自己的权限审批。</small><p></p><button id="refresh">刷新会话</button>
+</section>
+<p><small>本次免点确认，可说「直接派发」并在同一句说明任务。已有待确认任务时，单独说「确认执行」。口令只对本批有效，智能体内部审批不变。</small></p>
+<button id="start" disabled>开始通话</button>
+<div class="row"><button id="mute" disabled>静音</button><button id="cut" disabled>打断播放</button></div>
+<section><small>开始后麦克风音频将发送到北京百炼，按量计费。建议佩戴耳机。一次可点名分工，或说“让所有智能体分别分析”。各模型可能分别计费。切换项目将结束任务通话。任务结果将交给千问播报。单独点名读取时，若本次没有该任务，将读取当前项目对应聊天的最近回复交给千问播报。挂断不会撤销已派发任务。</small></section>
+<hr><section><label for="round">并行进度与结果</label><select id="round"><option value="">各智能体最新状态</option></select><p id="jobs">尚未派发</p><button id="summary" disabled>播报所选结果</button><p></p><div id="readers" class="row"></div><p></p><label>各自结果（单独点名读取最新回复）</label><p id="results">—</p></section><section><label>你说</label><p id="heard">—</p><label>千问</label><p id="reply">—</p><label>任务</label><p id="task">等待指令</p><div id="decision" hidden><small>核对目标和内容后，可单独说「确认执行」。</small><div class="row"><button id="accept">确认派发</button><button id="reject">取消</button></div></div></section>
+<script>
+const el=id=>document.getElementById(id)
+let state={},ready=false,busy=false
+const rpc=(name,input)=>orca.plugin.request(name,input)
+async function refresh(){
+ try{
+ const r=await rpc('info',{})
+ ready=r.ready
+ await control('poll')
+ }catch(e){el('status').textContent='配置检查失败 · '+e.message}
+}
+let signature='',manual=false
+el('agent').onchange=()=>{manual=true;el('mode').disabled=!el('agent').value;void control('poll')}
+function updateTargets(s){
+ const next=JSON.stringify([s.workspace,s.targets])
+ const prev=el('agent').value
+ if(next!==signature){
+  if(state.workspace!==s.workspace)manual=false
+  signature=next
+  el('agent').length=1
+  if(s.focused)el('agent').add(new Option('语音点名 · 可并行','voice'))
+  for(const a of s.targets)el('agent').add(new Option(a.label,a.id))
+  el('agent').value=manual&&state.workspace===s.workspace&&(!prev||s.targets.some(a=>a.id===prev))?prev:s.focused?'voice':''
+ }
+ const names={codex:'Codex',antigravity:'Antigravity',hermes:'Hermes'}
+ el('hint').textContent=!s.focused?'未选中项目':el('agent').value==='voice'?'请点名分工，或明确说“所有智能体”':el('agent').value?'未点名时发给默认会话':'只进行语音对话'
+ el('agents').textContent=(s.available||[]).map(n=>names[n]+(s.targets.some(t=>t.name===n)?' · 已有聊天':' · 按需新建')).join('\n')
+ const pick=el('round')
+ const keys=Object.keys(s.rounds||{}).reverse()
+ if(pick.dataset.keys!==keys.join(',')){
+  const previous=pick.value
+  pick.dataset.keys=keys.join(',')
+  pick.length=1
+  for(const k of keys)pick.add(new Option('第 '+k+' 批 · '+Object.keys(s.rounds[k].states).map(n=>names[n]).join('、'),k))
+  pick.value=keys.includes(previous)?previous:''
+ }
+ const round=s.rounds?.[pick.value]
+ el('jobs').textContent=Object.entries(round?.states||s.jobs||{}).map(([n,v])=>names[n]+' · '+v).join('\n')||'尚未派发'
+ el('results').textContent=Object.entries(round?.results||s.results||{}).map(([n,v])=>names[n]+' · '+v).join('\n\n')||'—'
+ if(state.running&&!s.running&&el('mode').value==='all')el('mode').value='read'
+ if(s.running){el('agent').value=s.id;el('mode').value=s.mode}
+ el('mode').disabled=!!s.running||!el('agent').value
+ if(el('mode').onchange)el('mode').onchange()
+}
+async function control(op,reader=''){
+ try{
+ const s=await rpc('control',{op,mode:el('mode').value,id:op==='summary'?el('round').value:reader||(op==='start'?el('agent').value:state.pending||'')})
+ updateTargets(s)
+ state=s
+ el('status').textContent=ready?s.phase:'请检查本机千问语音配置'
+ el('start').disabled=!ready&&!s.running
+ el('start').textContent=s.running?'挂断':'开始通话'
+ el('start').className=s.running?'on':''
+ el('agent').disabled=el('refresh').disabled=s.running
+ if(s.running)el('agent').value=s.id
+ el('mute').disabled=el('cut').disabled=s.phase!=='通话中'
+ el('mute').textContent=s.muted?'取消静音':'静音'
+ const readers=el('readers')
+ if(readers.dataset.list!==(s.available||[]).join(',')){
+  readers.dataset.list=(s.available||[]).join(',')
+  readers.replaceChildren()
+  for(const n of s.available||[]){
+   const b=document.createElement('button');b.textContent='读 '+n;b.onclick=()=>control('read',n)
+   readers.appendChild(b)
+  }
+ }
+ for(const b of readers.children)b.disabled=!s.id||s.phase!=='通话中'
+ el('summary').disabled=s.phase!=='通话中'||!Object.values(s.rounds?.[el('round').value]?.states||s.jobs||{}).includes('已完成')
+ el('decision').hidden=!s.pending
+ for(const id of ['task','heard','reply'])el(id).textContent=s[id]||'—'
+ }catch(e){el('status').textContent='面板连接失败 · '+e.message}
+}
+el('mode').onchange=()=>{el('warn').textContent=el('mode').value==='all'?'包括写入和外发请求，语音面板不再确认。智能体仍会独立审批。':'各智能体仍按自己的权限审批。'}
+el('start').onclick=()=>control(state.running?'stop':'start')
+el('refresh').onclick=refresh
+el('mute').onclick=()=>control(state.muted?'unmute':'mute')
+el('round').onchange=()=>control('poll')
+el('summary').onclick=()=>control('summary')
+el('cut').onclick=()=>control('interrupt')
+for(const id of ['accept','reject'])el(id).onclick=()=>control(id)
+setInterval(async()=>{if(!busy&&ready&&(state.running||!document.hidden)){busy=true;await control('poll');busy=false}},650)
+refresh()
+</script></html>

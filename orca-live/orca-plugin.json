@@ -1,0 +1,43 @@
+{
+  "manifestVersion": 2,
+  "id": "orca-live",
+  "name": "千问实时通话",
+  "version": "0.3.4",
+  "description": "当前项目内按语音点名并行派发，分档确认，跟踪进度并汇总播报。",
+  "engines": {
+    "orca": ">=1.4.300"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "worker.mjs",
+  "contributes": {
+    "panels": [
+      {
+        "id": "orca-live",
+        "title": "千问实时通话",
+        "icon": "activity",
+        "entry": "panel/index.html"
+      }
+    ],
+    "commands": [
+      {
+        "id": "showLive",
+        "title": "打开千问实时通话"
+      }
+    ],
+    "statusBarItems": [
+      {
+        "id": "voice",
+        "text": "实时通话",
+        "icon": "activity",
+        "command": "showLive",
+        "tooltip": "打开千问实时通话面板"
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "kind": "workspace:read"
+    }
+  ]
+}
